@@ -23,12 +23,12 @@ h1{font-size:18px;margin:0}.sub{color:var(--mute);font-size:12px}
 .dd-opt:hover{background:var(--accent-bg)}
 .dd-opt small{color:var(--mute);margin-left:auto;padding-left:12px}
 main{padding:20px 24px}
-.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:150px}
+.kpis{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:100px}
 .vip{color:var(--vip)!important}.pub{color:var(--pub)!important}
 .kpi i{font-style:normal;font-weight:600}
 .kpi b span.vip,.kpi b span.pub{font-size:inherit}
-.kpi b{display:block;font-size:22px;font-weight:600}.kpi span{font-size:12px;color:var(--mute)}
+.kpi b{display:block;font-size:16px;font-weight:600}.kpi span{font-size:10px;color:var(--mute)}
 #views{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
 .toggle{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
@@ -47,6 +47,7 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 .hm .fl{border-right:1px solid var(--line)}
 .hm td.v{color:#1d2330;border:1px solid var(--card)}
 .hm td.na{background:transparent}
+.hm th.grp,.hm td.grp{border-left:2px solid var(--bg)}
 .hm td.v:hover{outline:2px solid var(--ink);outline-offset:-2px}
 .hm td.c-vip{background:var(--vip-bg);color:var(--vip-fg)}.hm td.c-pub{background:var(--pub-bg);color:var(--pub-fg)}.hm td.c-unk{background:var(--line);color:var(--ink2)}
 .hm-note{color:var(--mute);font-size:12px;margin:0 0 10px}
@@ -177,19 +178,20 @@ function renderHeatmap(el,rows,field,fmt){
   const bands=new Map(); d.forEach(r=>{const b=bands.get(r.floorLevel)||{name:r.floorLevel,floors:new Set()};b.floors.add(r.floor);bands.set(r.floorLevel,b)});
   const bl=[...bands.values()].sort((a,b)=>Math.min(...b.floors)-Math.min(...a.floors));
   // header: area group row + stack row
+  stacks.forEach((x,i)=>x.grp=i>0&&stacks[i-1].area!==x.area); // first stack of each area group after the first
   let h1="",i=0;
-  while(i<stacks.length){let j=i;while(j<stacks.length&&stacks[j].area===stacks[i].area)j++;h1+=`<th colspan="${j-i}">${fmtN(stacks[i].area)} sqft</th>`;i=j}
-  let html=`<table class="hm"><thead><tr><th class="fl"></th>${h1}</tr><tr><th class="fl">Floor</th>${stacks.map(x=>`<th title="Stack PSF Rank: ${x.rank??"n/a"}">${x.stack}</th>`).join("")}</tr></thead><tbody>`;
+  while(i<stacks.length){let j=i;while(j<stacks.length&&stacks[j].area===stacks[i].area)j++;h1+=`<th colspan="${j-i}"${stacks[i].grp?' class="grp"':""}>${fmtN(stacks[i].area)} sqft</th>`;i=j}
+  let html=`<table class="hm"><thead><tr><th class="fl"></th>${h1}</tr><tr><th class="fl">Floor</th>${stacks.map(x=>`<th${x.grp?' class="grp"':""} title="Stack PSF Rank: ${x.rank??"n/a"}">${x.stack}</th>`).join("")}</tr></thead><tbody>`;
   bl.forEach(b=>{
     [...b.floors].sort((a,b)=>b-a).forEach((f,i)=>{
       html+=`<tr${i===0?' class="band"':""}><th class="fl" title="Floor band ${b.name}">${f}</th>`+stacks.map(x=>{
         const k=f+"|"+x.stack,v=val(k);
-        if(v===null)return '<td class="na"></td>';
+        if(v===null)return `<td class="na${x.grp?" grp":""}"></td>`;
         const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nArea: ${fmtN(r.area)} sqft\nTransacted Price: $${fmtN(r.price)}\nUnit Price: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,"psf")))} PSF`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),"psf")))} PSF`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
         if(vpMode){const c=r.vp==="VIP"?"c-vip":r.vp==="Public"?"c-pub":"c-unk";
-          return `<td class="v ${c}" title="${tip}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
+          return `<td class="v ${c}${x.grp?" grp":""}" title="${tip}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
         const [bg,fg]=heat(t(v));
-        return `<td class="v" style="background:${bg};color:${fg}" title="${tip}">${fmt(v)}</td>`}).join("")+"</tr>";
+        return `<td class="v${x.grp?" grp":""}" style="background:${bg};color:${fg}" title="${tip}">${fmt(v)}</td>`}).join("")+"</tr>";
     });
   });
   el.innerHTML=html+"</tbody></table>";
