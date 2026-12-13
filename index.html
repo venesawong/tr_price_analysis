@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TR Price Analysis</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--ink2:#555e70;--mute:#8a92a3;--line:#e3e6ec;--accent:#2a6fdb;--vip:#6a2fb8;--vip-bg:#6a2fb8;--vip-fg:#fff;--pub-bg:#86b8f7;--pub-fg:#14171d;--pub:#4a90e6;--accent-bg:#e8f0fc}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d2129;--ink:#e8ebf1;--ink2:#aab1c0;--mute:#7c8496;--line:#2b303b;--accent:#6aa3ff;--vip:#a07ae6;--vip-bg:#a07ae6;--vip-fg:#14171d;--pub-bg:#9cc5ff;--pub-fg:#14171d;--pub:#8fbcff;--accent-bg:#22314d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:16px 24px 0;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font-size:18px;margin:0}.sub{color:var(--mute);font-size:12px}
+.filters{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 24px;border-bottom:1px solid var(--line);display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.fgroup{display:flex;flex-direction:column;gap:6px;min-width:0}
+.flabel{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);display:flex;gap:10px;align-items:center}
+.dd{position:relative}
+.dd-btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:240px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.dd-btn::after{content:"\25BE";color:var(--mute)}
+.dd-btn:focus-visible,.dd.open .dd-btn{outline:2px solid var(--accent);outline-offset:1px}
+.dd-panel{display:none;position:absolute;top:100%;left:0;margin-top:4px;min-width:100%;max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:4px;z-index:10}
+.dd.open .dd-panel{display:block}
+.dd-tools{display:flex;gap:12px;padding:4px 8px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.dd-tools button{all:unset;cursor:pointer;color:var(--accent);font-size:12px}
+.dd-opt{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.dd-opt:hover{background:var(--accent-bg)}
+.dd-opt small{color:var(--mute);margin-left:auto;padding-left:12px}
+main{padding:20px 24px}
+.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:150px}
+.vip{color:var(--vip)!important}.pub{color:var(--pub)!important}
+.kpi i{font-style:normal;font-weight:600}
+.kpi b span.vip,.kpi b span.pub{font-size:inherit}
+.kpi b{display:block;font-size:22px;font-weight:600}.kpi span{font-size:12px;color:var(--mute)}
+#views{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
+.toggle button{font:inherit;border:0;background:var(--card);color:var(--ink2);padding:6px 14px;cursor:pointer}
+.toggle button+button{border-left:1px solid var(--line)}
+.toggle button.on{background:var(--accent-bg);color:var(--ink);font-weight:600}
+.hm-wrap{overflow:auto;max-height:80vh}
+table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
+.hm th,.hm td{padding:3px 8px;text-align:center;white-space:nowrap;min-width:58px}
+.hm thead th{position:sticky;background:var(--card);color:var(--ink);z-index:2;font-weight:600}
+.hm thead tr:nth-child(1) th{top:0;color:var(--mute);font-weight:500;font-size:11px;border-bottom:1px solid var(--line)}
+.hm thead tr:nth-child(2) th{top:24px}
+.hm .fl{position:sticky;left:0;background:var(--card);color:var(--ink);text-align:right;z-index:1;min-width:70px}
+.hm thead .fl{z-index:3}
+.hm tr.band>*{border-top:2px solid var(--bg)}
+.hm .fl{border-right:1px solid var(--line)}
+.hm td.v{color:#1d2330;border:1px solid var(--card)}
+.hm td.na{background:transparent}
+.hm td.v:hover{outline:2px solid var(--ink);outline-offset:-2px}
+.hm td.c-vip{background:var(--vip-bg);color:var(--vip-fg)}.hm td.c-pub{background:var(--pub-bg);color:var(--pub-fg)}.hm td.c-unk{background:var(--line);color:var(--ink2)}
+.hm-note{color:var(--mute);font-size:12px;margin:0 0 10px}
+.card h2{font-size:14px;margin:0 0 4px}
+.empty{color:var(--mute)}
+</style></head><body>
+<header>
+  <div><h1 id="title">TR Price Analysis</h1><div class="sub" id="meta"></div></div>
+</header>
+<div class="filters">
+  <div class="fgroup"><span class="flabel">Area (SQFT)</span><div class="dd" id="f-area" data-k="area"></div></div>
+  <div class="fgroup"><span class="flabel">Data Source</span><div class="dd" id="f-src" data-k="src"></div></div>
+</div>
+<main>
+  <div class="kpis" id="kpis"></div>
+  <div id="views">
+    <div class="card">
+      <div class="toggle" id="hm-toggle"><button data-m="vp" class="on">VIP vs Public</button><button data-m="price">Transacted Price ($)</button><button data-m="psf">Unit Price ($ PSF)</button><button data-m="jump">PSF Jump Per Floor</button><button data-m="sjump">PSF Jump Across Stacks</button></div>
+      <h2 id="hm-title"></h2>
+      <p class="hm-note" id="hm-note"></p>
+      <div class="hm-wrap" id="hm"></div>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+let ROWS = [];
+const XLSX_URL = "URA Transactions Populated.xlsx"; // same folder as this page
+const SHEET = "URA Transactions";
+const TOTAL_UNITS = 1268;
+const DEFAULT_AREA = 1054.87; // initial Area (SQFT) selection
+const BLANK = "(blank)";
+const state = {area:new Set(), src:new Set()}; // selected values
+const OPTS = {};
+const $ = id => document.getElementById(id);
+const fmtN = n => n.toLocaleString("en-SG");
+
+function normalise(r){ // map sheet columns -> internal fields
+  return {
+    id:r["Transaction ID"], price:+r["Transacted Price ($)"], area:+r["Area (SQFT)"], psf:+r["Unit Price ($ PSF)"],
+    date:r["Sale Date"], floorLevel:r["Floor Level"], src:r["Data Source"]||BLANK,
+    vp:r["VIP or Public"]||"", floor:r["Floor"]||null, stack:r["Stack"]||null, unit:r["Unit No"]||"",
+    rank:Number.isFinite(+r["Stack PSF Rank"])&&r["Stack PSF Rank"]!==""?+r["Stack PSF Rank"]:null, conf:r["Unit No Confidence"]||"", notes:r["Notes"]||""};
+}
+function buildFilters(){
+  const count=(k)=>{const m=new Map();ROWS.forEach(r=>m.set(r[k],(m.get(r[k])||0)+1));return m};
+  const mk=(key,map,sorter,label,def,counts=true)=>{
+    const keys=[...map.keys()].sort(sorter);
+    OPTS[key]={keys,map,label};
+    state[key]=new Set(def&&keys.includes(def)?[def]:keys);
+    $("f-"+key).innerHTML=`<button type="button" class="dd-btn"></button><div class="dd-panel"><div class="dd-tools"><button type="button" data-act="all">Select all</button><button type="button" data-act="none">Clear</button></div>`+
+      keys.map(k=>`<label class="dd-opt"><input type="checkbox" ${state[key].has(k)?"checked":""} data-v="${k}"><span>${label(k)}</span>${counts?`<small>${fmtN(map.get(k))}</small>`:""}</label>`).join("")+`</div>`;
+    summary(key);
+  };
+  mk("area",count("area"),(a,b)=>a-b,k=>fmtN(+k)+" sqft",DEFAULT_AREA);
+  mk("src",count("src"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
+}
+function summary(key){
+  const {keys,label}=OPTS[key],sel=state[key],n=sel.size;
+  $("f-"+key).querySelector(".dd-btn").textContent=
+    n===keys.length?"All ("+n+")":n===0?"None selected":n===1?label([...sel][0]):n+" of "+keys.length+" selected";
+}
+function filtered(){return ROWS.filter(r=>state.area.has(r.area)&&state.src.has(r.src))}
+function render(){
+  const d=filtered(), n=d.length, sum=d.reduce((s,r)=>s+r.price,0), sp=d.reduce((s,r)=>s+r.psf,0);
+  const vip=d.filter(r=>r.vp==="VIP"), pub=d.filter(r=>r.vp==="Public");
+  const avg=(a,f)=>a.length?"$"+fmtN(Math.round(a.reduce((s,r)=>s+r[f],0)/a.length)):"–";
+  const cnt=k=>`${fmtN(k)} (${n?Math.round(100*k/n):0}%)`;
+  const pair=(l,v,p)=>`<div class="kpi"><b><span class="vip">${v}</span> vs <span class="pub">${p}</span></b><span>${l.replace("VIP",'<i class="vip">VIP</i>').replace("Public",'<i class="pub">Public</i>')}</span></div>`;
+  $("kpis").innerHTML=
+    [["Transactions",fmtN(n)+` <span>of ${fmtN(ROWS.length)}</span>`],
+     ["Avg Transacted Price ($)","$"+fmtN(Math.round(n?sum/n:0))],["Avg Unit Price ($ PSF)","$"+fmtN(Math.round(n?sp/n:0))]]
+      .map(([l,v])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("")+
+    pair("VIP vs Public Count",cnt(vip.length),cnt(pub.length))+
+    pair("VIP vs Public Avg Unit Price ($ PSF)",avg(vip,"psf"),avg(pub,"psf"));
+  document.dispatchEvent(new CustomEvent("dashboard:update",{detail:d}));
+}
+document.addEventListener("click",e=>{
+  const dd=e.target.closest(".dd");
+  document.querySelectorAll(".dd.open").forEach(d=>{if(d!==dd)d.classList.remove("open")});
+  if(!dd)return;
+  if(e.target.closest(".dd-btn")){dd.classList.toggle("open");return}
+  const act=e.target.dataset.act;if(!act)return;
+  const k=dd.dataset.k;
+  state[k]=new Set(act==="all"?OPTS[k].keys:[]);
+  dd.querySelectorAll("input").forEach(i=>i.checked=act==="all");
+  summary(k);render();
+});
+document.addEventListener("change",e=>{
+  const i=e.target.closest(".dd input");if(!i)return;
+  const k=i.closest(".dd").dataset.k,raw=i.dataset.v,v=k==="area"?+raw:raw;
+  i.checked?state[k].add(v):state[k].delete(v);
+  summary(k);render();
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".dd.open").forEach(d=>d.classList.remove("open"))});
+
+// ---- heatmap views ----
+const HEAT_STOPS=[[0,[60,178,92]],[.2,[150,212,98]],[.38,[255,240,105]],[.52,[255,222,80]],[.72,[253,160,80]],[1,[232,78,74]]]; // green > lime > yellow > amber > orange > red
+function heat(t){ // t in [0,1] -> [css background, text colour]
+  t=Math.min(1,Math.max(0,t));
+  let i=0;while(i<HEAT_STOPS.length-2&&t>HEAT_STOPS[i+1][0])i++;
+  const [t0,c0]=HEAT_STOPS[i],[t1,c1]=HEAT_STOPS[i+1],u=(t-t0)/(t1-t0);
+  return [`rgb(${c0.map((x,j)=>Math.round(x+(c1[j]-x)*u)).join(",")})`,"#000"];
+}
+function renderHeatmap(el,rows,field,fmt){
+  const jump=field==="jump",sjump=field==="sjump",vpMode=field==="vp";
+  const d=rows.filter(r=>r.floor!=null&&r.stack!=null);
+  if(!d.length){el.innerHTML='<div class="empty">No units with a floor and stack match the current filters.</div>';return}
+  // stacks: group by area, then Stack PSF Rank asc (blank last), then avg PSF asc
+  const st=new Map();
+  d.forEach(r=>{const o=st.get(r.stack)||{stack:r.stack,area:r.area,rank:r.rank,sum:0,n:0};o.sum+=r.psf;o.n++;st.set(r.stack,o)});
+  const stacks=[...st.values()].sort((a,b)=>a.area-b.area||(a.rank??1e9)-(b.rank??1e9)||a.sum/a.n-b.sum/b.n||a.stack-b.stack);
+  const cell=new Map(); d.forEach(r=>{const k=r.floor+"|"+r.stack;(cell.get(k)||cell.set(k,[]).get(k)).push(r)});
+  const prevStack=new Map(); // left neighbour in the same area group
+  stacks.forEach((x,i)=>{if(i&&stacks[i-1].area===x.area)prevStack.set(x.stack,stacks[i-1].stack)});
+  const avgOf=(k,f)=>{const a=cell.get(k);return a?a.reduce((s,r)=>s+r[f],0)/a.length:null};
+  const val=k=>{
+    if(vpMode)return avgOf(k,"price");
+    if(!jump&&!sjump)return avgOf(k,field);
+    const [f,sk]=k.split("|"),cur=avgOf(k,"psf"),prev=avgOf(sjump?f+"|"+prevStack.get(+sk):(f-1)+"|"+sk,"psf");
+    return cur===null||prev===null?null:(cur/prev-1)*100; // % change vs the floor below (jump) or the stack to the left (sjump)
+  };
+  const vals=[...cell.keys()].map(val).filter(v=>v!==null).sort((a,b)=>a-b);
+  if(!vals.length){el.innerHTML='<div class="empty">No comparable neighbouring units match the current filters.</div>';return}
+  const min=vals[0],max=vals[vals.length-1],med=vals[Math.floor(vals.length/2)];
+  const t=v=>max===min?.5:v<=med?(med===min?.5:.5*(v-min)/(med-min)):(max===med?.5:.5+.5*(v-med)/(max-med));
+  // floors grouped by band, highest first
+  const bands=new Map(); d.forEach(r=>{const b=bands.get(r.floorLevel)||{name:r.floorLevel,floors:new Set()};b.floors.add(r.floor);bands.set(r.floorLevel,b)});
+  const bl=[...bands.values()].sort((a,b)=>Math.min(...b.floors)-Math.min(...a.floors));
+  // header: area group row + stack row
+  let h1="",i=0;
+  while(i<stacks.length){let j=i;while(j<stacks.length&&stacks[j].area===stacks[i].area)j++;h1+=`<th colspan="${j-i}">${fmtN(stacks[i].area)} sqft</th>`;i=j}
+  let html=`<table class="hm"><thead><tr><th class="fl"></th>${h1}</tr><tr><th class="fl">Floor</th>${stacks.map(x=>`<th title="Stack PSF Rank: ${x.rank??"n/a"}">${x.stack}</th>`).join("")}</tr></thead><tbody>`;
+  bl.forEach(b=>{
+    [...b.floors].sort((a,b)=>b-a).forEach((f,i)=>{
+      html+=`<tr${i===0?' class="band"':""}><th class="fl" title="Floor band ${b.name}">${f}</th>`+stacks.map(x=>{
+        const k=f+"|"+x.stack,v=val(k);
+        if(v===null)return '<td class="na"></td>';
+        const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nArea: ${fmtN(r.area)} sqft\nTransacted Price: $${fmtN(r.price)}\nUnit Price: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,"psf")))} PSF`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),"psf")))} PSF`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
+        if(vpMode){const c=r.vp==="VIP"?"c-vip":r.vp==="Public"?"c-pub":"c-unk";
+          return `<td class="v ${c}" title="${tip}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
+        const [bg,fg]=heat(t(v));
+        return `<td class="v" style="background:${bg};color:${fg}" title="${tip}">${fmt(v)}</td>`}).join("")+"</tr>";
+    });
+  });
+  el.innerHTML=html+"</tbody></table>";
+}
+const NOTE="Stacks ordered by Stack PSF Rank (ascending), grouped by area. Colour is relative to the units currently shown.";
+const MODES={vp:{title:"VIP vs Public: Transacted Price ($M) and Unit Price ($ PSF) by Floor and Stack",fmt:v=>v,
+  note:'Each cell shows Transacted Price in millions, with Unit Price ($ PSF) in brackets. <b class="vip">Purple = VIP</b> · <b class="pub">Blue = Public</b> · grey = not labelled. Stacks ordered by Stack PSF Rank (ascending), grouped by area.'},
+  price:{title:"Transacted Price ($) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},psf:{title:"Unit Price ($ PSF) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},jump:{title:"PSF Jump Per Floor: % change in Unit Price ($ PSF) vs the floor below, same stack",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"},
+  sjump:{title:"PSF Jump Across Stacks: % change in Unit Price ($ PSF) vs the stack to the left, same floor",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"}};
+let mode="vp",current=[];
+function drawView(){
+  $("hm-title").textContent=MODES[mode].title;
+  $("hm-note").innerHTML=MODES[mode].note||NOTE;
+  renderHeatmap($("hm"),current,mode,MODES[mode].fmt);
+}
+document.addEventListener("dashboard:update",e=>{current=e.detail;drawView()});
+$("hm-toggle").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-m]");if(!b)return;
+  mode=b.dataset.m;
+  document.querySelectorAll("#hm-toggle button").forEach(x=>x.classList.toggle("on",x===b));
+  drawView();
+});
+function load(rows,name){
+  ROWS=rows.map(r=>normalise(Object.fromEntries(Object.entries(r).map(([k,v])=>[k.trim(),v]))));
+  $("meta").textContent=`${fmtN(ROWS.length)} transactions from URA loaded out of ${fmtN(TOTAL_UNITS)} total units`;
+  buildFilters();render();
+}
+function parse(buf,name){
+  const wb=XLSX.read(buf);
+  load(XLSX.utils.sheet_to_json(wb.Sheets[SHEET]),name);
+}
+fetch(XLSX_URL,{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+  .then(b=>parse(b,XLSX_URL))
+  .catch(()=>{$("meta").textContent="Could not fetch "+XLSX_URL+" (open the page over http, not file://).";});
+</script></body></html>
