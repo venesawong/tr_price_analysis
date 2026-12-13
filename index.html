@@ -58,8 +58,9 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <div><h1 id="title">TR Price Analysis</h1><div class="sub" id="meta"></div></div>
 </header>
 <div class="filters">
-  <div class="fgroup"><span class="flabel">Area (SQFT)</span><div class="dd" id="f-area" data-k="area"></div></div>
   <div class="fgroup"><span class="flabel">Data Source</span><div class="dd" id="f-src" data-k="src"></div></div>
+  <div class="fgroup"><span class="flabel">Area (SQFT)</span><div class="dd" id="f-area" data-k="area"></div></div>
+  <div class="fgroup"><span class="flabel">Classic or Luxury</span><div class="dd" id="f-cl" data-k="cl"></div></div>
 </div>
 <main>
   <div class="kpis" id="kpis"></div>
@@ -80,7 +81,7 @@ const SHEET = "URA Transactions";
 const TOTAL_UNITS = 1268;
 const DEFAULT_AREA = 1054.87; // initial Area (SQFT) selection
 const BLANK = "(blank)";
-const state = {area:new Set(), src:new Set()}; // selected values
+const state = {area:new Set(), src:new Set(), cl:new Set()}; // selected values
 const OPTS = {};
 const $ = id => document.getElementById(id);
 const fmtN = n => n.toLocaleString("en-SG");
@@ -88,7 +89,7 @@ const fmtN = n => n.toLocaleString("en-SG");
 function normalise(r){ // map sheet columns -> internal fields
   return {
     id:r["Transaction ID"], price:+r["Transacted Price ($)"], area:+r["Area (SQFT)"], psf:+r["Unit Price ($ PSF)"],
-    date:r["Sale Date"], floorLevel:r["Floor Level"], src:r["Data Source"]||BLANK,
+    date:r["Sale Date"], floorLevel:r["Floor Level"], src:r["Data Source"]||BLANK, cl:["Classic","Luxury"].includes(r["Classic or Luxury"])?r["Classic or Luxury"]:BLANK,
     vp:r["VIP or Public"]||"", floor:r["Floor"]||null, stack:r["Stack"]||null, unit:r["Unit No"]||"",
     rank:Number.isFinite(+r["Stack PSF Rank"])&&r["Stack PSF Rank"]!==""?+r["Stack PSF Rank"]:null, conf:r["Unit No Confidence"]||"", notes:r["Notes"]||""};
 }
@@ -104,13 +105,14 @@ function buildFilters(){
   };
   mk("area",count("area"),(a,b)=>a-b,k=>fmtN(+k)+" sqft",DEFAULT_AREA);
   mk("src",count("src"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
+  mk("cl",count("cl"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
 }
 function summary(key){
   const {keys,label}=OPTS[key],sel=state[key],n=sel.size;
   $("f-"+key).querySelector(".dd-btn").textContent=
     n===keys.length?"All ("+n+")":n===0?"None selected":n===1?label([...sel][0]):n+" of "+keys.length+" selected";
 }
-function filtered(){return ROWS.filter(r=>state.area.has(r.area)&&state.src.has(r.src))}
+function filtered(){return ROWS.filter(r=>state.area.has(r.area)&&state.src.has(r.src)&&state.cl.has(r.cl))}
 function render(){
   const d=filtered(), n=d.length, sum=d.reduce((s,r)=>s+r.price,0), sp=d.reduce((s,r)=>s+r.psf,0);
   const vip=d.filter(r=>r.vp==="VIP"), pub=d.filter(r=>r.vp==="Public");
@@ -162,8 +164,8 @@ function renderHeatmap(el,rows,field,fmt){
   d.forEach(r=>{const o=st.get(r.stack)||{stack:r.stack,area:r.area,rank:r.rank,sum:0,n:0};o.sum+=r.psf;o.n++;st.set(r.stack,o)});
   const stacks=[...st.values()].sort((a,b)=>a.area-b.area||(a.rank??1e9)-(b.rank??1e9)||a.sum/a.n-b.sum/b.n||a.stack-b.stack);
   const cell=new Map(); d.forEach(r=>{const k=r.floor+"|"+r.stack;(cell.get(k)||cell.set(k,[]).get(k)).push(r)});
-  const prevStack=new Map(); // left neighbour in the same area group
-  stacks.forEach((x,i)=>{if(i&&stacks[i-1].area===x.area)prevStack.set(x.stack,stacks[i-1].stack)});
+  const prevStack=new Map(); // left neighbour, including across area groups
+  stacks.forEach((x,i)=>{if(i)prevStack.set(x.stack,stacks[i-1].stack)});
   const avgOf=(k,f)=>{const a=cell.get(k);return a?a.reduce((s,r)=>s+r[f],0)/a.length:null};
   const val=k=>{
     if(vpMode)return avgOf(k,"price");
