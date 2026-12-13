@@ -65,7 +65,7 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <div class="kpis" id="kpis"></div>
   <div id="views">
     <div class="card">
-      <div class="toggle" id="hm-toggle"><button data-m="vp" class="on">VIP vs Public</button><button data-m="price">Transacted Price ($)</button><button data-m="psf">Unit Price ($ PSF)</button><button data-m="jump">PSF Jump Per Floor</button><button data-m="sjump">PSF Jump Across Stacks</button></div>
+      <div class="toggle" id="hm-toggle"><button data-m="vp" class="on">VIP vs Public</button><button data-m="price">Quantum ($)</button><button data-m="psf">PSF ($)</button><button data-m="qjump">Quantum $ Jump Per Floor</button><button data-m="qsjump">Quantum $ Jump Across Stacks</button><button data-m="jump">PSF $ Jump Per Floor</button><button data-m="sjump">PSF $ Jump Across Stacks</button><button data-m="pjump">PSF % Jump Per Floor</button><button data-m="psjump">PSF % Jump Across Stacks</button></div>
       <h2 id="hm-title"></h2>
       <p class="hm-note" id="hm-note"></p>
       <div class="hm-wrap" id="hm"></div>
@@ -119,10 +119,10 @@ function render(){
   const pair=(l,v,p)=>`<div class="kpi"><b><span class="vip">${v}</span> vs <span class="pub">${p}</span></b><span>${l.replace("VIP",'<i class="vip">VIP</i>').replace("Public",'<i class="pub">Public</i>')}</span></div>`;
   $("kpis").innerHTML=
     [["Transactions",fmtN(n)+` <span>of ${fmtN(ROWS.length)}</span>`],
-     ["Avg Transacted Price ($)","$"+fmtN(Math.round(n?sum/n:0))],["Avg Unit Price ($ PSF)","$"+fmtN(Math.round(n?sp/n:0))]]
+     ["Avg Quantum ($)","$"+fmtN(Math.round(n?sum/n:0))],["Avg PSF ($)","$"+fmtN(Math.round(n?sp/n:0))]]
       .map(([l,v])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("")+
     pair("VIP vs Public Count",cnt(vip.length),cnt(pub.length))+
-    pair("VIP vs Public Avg Unit Price ($ PSF)",avg(vip,"psf"),avg(pub,"psf"));
+    pair("VIP vs Public Avg PSF ($)",avg(vip,"psf"),avg(pub,"psf"));
   document.dispatchEvent(new CustomEvent("dashboard:update",{detail:d}));
 }
 document.addEventListener("click",e=>{
@@ -153,7 +153,8 @@ function heat(t){ // t in [0,1] -> [css background, text colour]
   return [`rgb(${c0.map((x,j)=>Math.round(x+(c1[j]-x)*u)).join(",")})`,"#000"];
 }
 function renderHeatmap(el,rows,field,fmt){
-  const jump=field==="jump",sjump=field==="sjump",vpMode=field==="vp";
+  const jump=["jump","pjump","qjump"].includes(field),sjump=["sjump","psjump","qsjump"].includes(field),vpMode=field==="vp",abs=!field.startsWith("p")&&field!=="vp"; // absolute change for quantum + old PSF jump views; % for pjump/psjump
+  const jm=field[0]==="q"?"price":"psf",jl=jm==="price"?"":" PSF"; // metric used for jump calcs
   const d=rows.filter(r=>r.floor!=null&&r.stack!=null);
   if(!d.length){el.innerHTML='<div class="empty">No units with a floor and stack match the current filters.</div>';return}
   // stacks: group by area, then Stack PSF Rank asc (blank last), then avg PSF asc
@@ -167,8 +168,8 @@ function renderHeatmap(el,rows,field,fmt){
   const val=k=>{
     if(vpMode)return avgOf(k,"price");
     if(!jump&&!sjump)return avgOf(k,field);
-    const [f,sk]=k.split("|"),cur=avgOf(k,"psf"),prev=avgOf(sjump?f+"|"+prevStack.get(+sk):(f-1)+"|"+sk,"psf");
-    return cur===null||prev===null?null:(cur/prev-1)*100; // % change vs the floor below (jump) or the stack to the left (sjump)
+    const [f,sk]=k.split("|"),cur=avgOf(k,jm),prev=avgOf(sjump?f+"|"+prevStack.get(+sk):(f-1)+"|"+sk,jm);
+    return cur===null||prev===null?null:abs?cur-prev:(cur/prev-1)*100; // quantum: absolute $ change; PSF: % change vs the floor below (jump) or the stack to the left (sjump)
   };
   const vals=[...cell.keys()].map(val).filter(v=>v!==null).sort((a,b)=>a-b);
   if(!vals.length){el.innerHTML='<div class="empty">No comparable neighbouring units match the current filters.</div>';return}
@@ -187,7 +188,7 @@ function renderHeatmap(el,rows,field,fmt){
       html+=`<tr${i===0?' class="band"':""}><th class="fl" title="Floor band ${b.name}">${f}</th>`+stacks.map(x=>{
         const k=f+"|"+x.stack,v=val(k);
         if(v===null)return `<td class="na${x.grp?" grp":""}"></td>`;
-        const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nArea: ${fmtN(r.area)} sqft\nTransacted Price: $${fmtN(r.price)}\nUnit Price: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,"psf")))} PSF`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),"psf")))} PSF`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
+        const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nArea: ${fmtN(r.area)} sqft\nQuantum: $${fmtN(r.price)}\nPSF: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,jm)))}${jl}`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),jm)))}${jl}`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
         if(vpMode){const c=r.vp==="VIP"?"c-vip":r.vp==="Public"?"c-pub":"c-unk";
           return `<td class="v ${c}${x.grp?" grp":""}" title="${tip}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
         const [bg,fg]=heat(t(v));
@@ -196,11 +197,15 @@ function renderHeatmap(el,rows,field,fmt){
   });
   el.innerHTML=html+"</tbody></table>";
 }
-const NOTE="Stacks ordered by Stack PSF Rank (ascending), grouped by area. Colour is relative to the units currently shown.";
-const MODES={vp:{title:"VIP vs Public: Transacted Price ($M) and Unit Price ($ PSF) by Floor and Stack",fmt:v=>v,
-  note:'Each cell shows Transacted Price in millions, with Unit Price ($ PSF) in brackets. <b class="vip">Purple = VIP</b> · <b class="pub">Blue = Public</b> · grey = not labelled. Stacks ordered by Stack PSF Rank (ascending), grouped by area.'},
-  price:{title:"Transacted Price ($) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},psf:{title:"Unit Price ($ PSF) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},jump:{title:"PSF Jump Per Floor: % change in Unit Price ($ PSF) vs the floor below, same stack",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"},
-  sjump:{title:"PSF Jump Across Stacks: % change in Unit Price ($ PSF) vs the stack to the left, same floor",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"}};
+const NOTE="Stacks ordered by Stack PSF Rank (ascending), grouped by Area (SQFT).";
+const MODES={vp:{title:"VIP vs Public: Quantum ($M) and PSF ($) by Floor and Stack",fmt:v=>v,
+  note:'Each cell shows Quantum in millions, with PSF ($) in brackets. <b class="vip">Purple = VIP</b> · <b class="pub">Blue = Public</b> · grey = not labelled. Stacks ordered by Stack PSF Rank (ascending), grouped by Area (SQFT).'},
+  price:{title:"Quantum ($) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},psf:{title:"PSF ($) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},jump:{title:"PSF $ Jump Per Floor: change in PSF ($) vs the floor below, same stack",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))},
+  pjump:{title:"PSF % Jump Per Floor: % change in PSF ($) vs the floor below, same stack",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"},
+  psjump:{title:"PSF % Jump Across Stacks: % change in PSF ($) vs the stack to the left, same floor",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"},
+  qjump:{title:"Quantum $ Jump Per Floor: change in Quantum ($) vs the floor below, same stack",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))},
+  qsjump:{title:"Quantum $ Jump Across Stacks: change in Quantum ($) vs the stack to the left, same floor",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))},
+  sjump:{title:"PSF $ Jump Across Stacks: change in PSF ($) vs the stack to the left, same floor",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))}};
 let mode="vp",current=[];
 function drawView(){
   $("hm-title").textContent=MODES[mode].title;
