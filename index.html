@@ -88,7 +88,7 @@ const fmtN = n => n.toLocaleString("en-SG");
 
 function normalise(r){ // map sheet columns -> internal fields
   return {
-    id:r["Transaction ID"], price:+r["Transacted Price ($)"], area:+r["Area (SQFT)"], psf:+r["Unit Price ($ PSF)"],
+    id:r["Transaction ID"], price:+r["Transacted Price ($)"], area:+r["Area (SQFT)"], rt:r["Room Type"]||BLANK, psf:+r["Unit Price ($ PSF)"],
     date:r["Sale Date"], floorLevel:r["Floor Level"], src:r["Data Source"]||BLANK, cl:["Classic","Luxury"].includes(r["Classic or Luxury"])?r["Classic or Luxury"]:BLANK,
     vp:r["VIP or Public"]||"", floor:r["Floor"]||null, stack:r["Stack"]||null, unit:r["Unit No"]||"",
     rank:Number.isFinite(+r["Stack PSF Rank"])&&r["Stack PSF Rank"]!==""?+r["Stack PSF Rank"]:null, conf:r["Unit No Confidence"]||"", notes:r["Notes"]||""};
@@ -159,10 +159,12 @@ function renderHeatmap(el,rows,field,fmt){
   const jm=field[0]==="q"?"price":"psf",jl=jm==="price"?"":" PSF"; // metric used for jump calcs
   const d=rows.filter(r=>r.floor!=null&&r.stack!=null);
   if(!d.length){el.innerHTML='<div class="empty">No units with a floor and stack match the current filters.</div>';return}
-  // stacks: group by area, then Stack PSF Rank asc (blank last), then avg PSF asc
+  // stacks: group by Room Type (ordered by area), then Stack PSF Rank asc (blank last), then avg PSF asc
   const st=new Map();
-  d.forEach(r=>{const o=st.get(r.stack)||{stack:r.stack,area:r.area,rank:r.rank,sum:0,n:0};o.sum+=r.psf;o.n++;st.set(r.stack,o)});
-  const stacks=[...st.values()].sort((a,b)=>a.area-b.area||(a.rank??1e9)-(b.rank??1e9)||a.sum/a.n-b.sum/b.n||a.stack-b.stack);
+  const rtMin=new Map(); // room type -> smallest area, used to order the groups
+  d.forEach(r=>rtMin.set(r.rt,Math.min(rtMin.get(r.rt)??Infinity,r.area)));
+  d.forEach(r=>{const o=st.get(r.stack)||{stack:r.stack,rt:r.rt,area:rtMin.get(r.rt),rank:r.rank,sum:0,n:0};o.sum+=r.psf;o.n++;st.set(r.stack,o)});
+  const stacks=[...st.values()].sort((a,b)=>a.area-b.area||a.rt.localeCompare(b.rt)||(a.rank??1e9)-(b.rank??1e9)||a.sum/a.n-b.sum/b.n||a.stack-b.stack);
   const cell=new Map(); d.forEach(r=>{const k=r.floor+"|"+r.stack;(cell.get(k)||cell.set(k,[]).get(k)).push(r)});
   const prevStack=new Map(); // left neighbour, including across area groups
   stacks.forEach((x,i)=>{if(i)prevStack.set(x.stack,stacks[i-1].stack)});
@@ -181,16 +183,16 @@ function renderHeatmap(el,rows,field,fmt){
   const bands=new Map(); d.forEach(r=>{const b=bands.get(r.floorLevel)||{name:r.floorLevel,floors:new Set()};b.floors.add(r.floor);bands.set(r.floorLevel,b)});
   const bl=[...bands.values()].sort((a,b)=>Math.min(...b.floors)-Math.min(...a.floors));
   // header: area group row + stack row
-  stacks.forEach((x,i)=>x.grp=i>0&&stacks[i-1].area!==x.area); // first stack of each area group after the first
+  stacks.forEach((x,i)=>x.grp=i>0&&stacks[i-1].rt!==x.rt); // first stack of each area group after the first
   let h1="",i=0;
-  while(i<stacks.length){let j=i;while(j<stacks.length&&stacks[j].area===stacks[i].area)j++;h1+=`<th colspan="${j-i}"${stacks[i].grp?' class="grp"':""}>${fmtN(stacks[i].area)} sqft</th>`;i=j}
+  while(i<stacks.length){let j=i;while(j<stacks.length&&stacks[j].rt===stacks[i].rt)j++;h1+=`<th colspan="${j-i}"${stacks[i].grp?' class="grp"':""}>${stacks[i].rt}</th>`;i=j}
   let html=`<table class="hm"><thead><tr><th class="fl"></th>${h1}</tr><tr><th class="fl">Floor</th>${stacks.map(x=>`<th${x.grp?' class="grp"':""} title="Stack PSF Rank: ${x.rank??"n/a"}">${x.stack}</th>`).join("")}</tr></thead><tbody>`;
   bl.forEach(b=>{
     [...b.floors].sort((a,b)=>b-a).forEach((f,i)=>{
       html+=`<tr${i===0?' class="band"':""}><th class="fl" title="Floor band ${b.name}">${f}</th>`+stacks.map(x=>{
         const k=f+"|"+x.stack,v=val(k);
         if(v===null)return `<td class="na${x.grp?" grp":""}"></td>`;
-        const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nArea: ${fmtN(r.area)} sqft\nQuantum: $${fmtN(r.price)}\nPSF: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,jm)))}${jl}`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),jm)))}${jl}`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
+        const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nRoom Type: ${r.rt}\nArea: ${fmtN(r.area)} sqft\nQuantum: $${fmtN(r.price)}\nPSF: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,jm)))}${jl}`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),jm)))}${jl}`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
         if(vpMode){const c=r.vp==="VIP"?"c-vip":r.vp==="Public"?"c-pub":"c-unk";
           return `<td class="v ${c}${x.grp?" grp":""}" title="${tip}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
         const [bg,fg]=heat(t(v));
@@ -199,9 +201,9 @@ function renderHeatmap(el,rows,field,fmt){
   });
   el.innerHTML=html+"</tbody></table>";
 }
-const NOTE="Stacks ordered by Stack PSF Rank (ascending), grouped by Area (SQFT).";
+const NOTE="Stacks ordered by Stack PSF Rank (ascending), grouped by Room Type.";
 const MODES={vp:{title:"VIP vs Public: Quantum ($M) and PSF ($) by Floor and Stack",fmt:v=>v,
-  note:'Each cell shows Quantum in millions, with PSF ($) in brackets. <b class="vip">Purple = VIP</b> · <b class="pub">Blue = Public</b> · grey = not labelled. Stacks ordered by Stack PSF Rank (ascending), grouped by Area (SQFT).'},
+  note:'Each cell shows Quantum in millions, with PSF ($) in brackets. <b class="vip">Purple = VIP</b> · <b class="pub">Blue = Public</b> · grey = not labelled. Stacks ordered by Stack PSF Rank (ascending), grouped by Room Type.'},
   price:{title:"Quantum ($) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},psf:{title:"PSF ($) by Floor and Stack",fmt:v=>fmtN(Math.round(v))},jump:{title:"PSF $ Jump Per Floor: change in PSF ($) vs the floor below, same stack",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))},
   pjump:{title:"PSF % Jump Per Floor: % change in PSF ($) vs the floor below, same stack",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"},
   psjump:{title:"PSF % Jump Across Stacks: % change in PSF ($) vs the stack to the left, same floor",fmt:v=>(v>0?"+":"")+v.toFixed(2)+"%"},
