@@ -8,14 +8,15 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 header{padding:16px 24px 0;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 h1{font-size:18px;margin:0}.sub{color:var(--mute);font-size:12px}
-.filters{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 24px;border-bottom:1px solid var(--line);display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.filters{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 24px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,190px));justify-content:start;gap:10px 14px;align-items:start}
+@media(max-width:600px){.filters{padding:8px 12px;gap:8px 10px}}
 .fgroup{display:flex;flex-direction:column;gap:6px;min-width:0}
 .flabel{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);display:flex;gap:10px;align-items:center}
 .dd{position:relative}
-.dd-btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-width:240px;text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
-.dd-btn::after{content:"\25BE";color:var(--mute)}
+.dd-btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 26px 6px 10px;width:100%;min-width:0;text-align:left;cursor:pointer;display:block;position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-btn::after{content:"\25BE";color:var(--mute);position:absolute;right:9px;top:50%;transform:translateY(-50%)}
 .dd-btn:focus-visible,.dd.open .dd-btn{outline:2px solid var(--accent);outline-offset:1px}
-.dd-panel{display:none;position:absolute;top:100%;left:0;margin-top:4px;min-width:100%;max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:4px;z-index:10}
+.dd-panel{display:none;position:absolute;top:100%;left:0;margin-top:4px;min-width:max(100%,170px);max-width:calc(100vw - 24px);max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:4px;z-index:10}
 .dd.open .dd-panel{display:block}
 .dd-tools{display:flex;gap:12px;padding:4px 8px 6px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .dd-tools button{all:unset;cursor:pointer;color:var(--accent);font-size:12px}
@@ -52,6 +53,7 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 .hm td.c-vip{background:var(--vip-bg);color:var(--vip-fg)}.hm td.c-pub{background:var(--pub-bg);color:var(--pub-fg)}.hm td.c-unk{background:var(--line);color:var(--ink2)}
 .hm td.d-vip{position:relative}.hm td.d-vip::after{content:"";position:absolute;top:0;right:0;width:0;height:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent #6a2fb8 transparent transparent}
 .hm td.v{cursor:cell;user-select:none}.hm td.sel{outline:2px solid var(--accent);outline-offset:-2px}.hm th .sv{font-size:10px;font-weight:600;color:var(--accent);min-height:13px;white-space:nowrap}.hm .rv{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap}
+.sel-opt{display:none}@media(pointer:coarse){.sel-opt{display:inline-flex}}.vip-opt[hidden]{display:none!important}.hm-wrap.selecting .hm td.v{touch-action:none;-webkit-touch-callout:none}.hm-wrap.selecting .hm td.v:not(.sel){cursor:cell}
 .hm-note{color:var(--mute);font-size:12px;margin:0 0 10px}
 .card h2{font-size:14px;margin:0 0 4px}
 .empty{color:var(--mute)}
@@ -60,8 +62,8 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <div><h1 id="title">TR Price Analysis</h1><div class="sub" id="meta"></div></div>
 </header>
 <div class="filters">
-  <div class="fgroup"><span class="flabel">Data Source</span><div class="dd" id="f-src" data-k="src"></div></div>
   <div class="fgroup"><span class="flabel">Area (SQFT)</span><div class="dd" id="f-area" data-k="area"></div></div>
+  <div class="fgroup"><span class="flabel">Data Source</span><div class="dd" id="f-src" data-k="src"></div></div>
   <div class="fgroup"><span class="flabel">Classic or Luxury</span><div class="dd" id="f-cl" data-k="cl"></div></div>
   <div class="fgroup"><span class="flabel">Stack</span><div class="dd" id="f-stk" data-k="stk"></div></div>
 </div>
@@ -70,7 +72,7 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <div id="views">
     <div class="card">
       <div class="toggle" id="hm-toggle"><button data-m="vp" class="on">VIP vs Public</button><button data-m="price">Quantum ($)</button><button data-m="psf">PSF ($)</button><button data-m="qjump">Quantum $ Jump Per Floor</button><button data-m="qsjump">Quantum $ Jump Across Stacks</button><button data-m="jump">PSF $ Jump Per Floor</button><button data-m="sjump">PSF $ Jump Across Stacks</button><button data-m="pjump">PSF % Jump Per Floor</button><button data-m="psjump">PSF % Jump Across Stacks</button></div>
-      <div class="hm-head"><h2 id="hm-title"></h2><label class="vip-opt" id="vip-opt"><input type="checkbox" id="vip-chk"> Show VIP units</label></div>
+      <div class="hm-head"><h2 id="hm-title"></h2><label class="vip-opt sel-opt" id="sel-opt"><input type="checkbox" id="sel-chk"> Select cells to sum</label><label class="vip-opt" id="vip-opt"><input type="checkbox" id="vip-chk"> Show VIP units</label></div>
       <p class="hm-note" id="hm-note"></p>
       <div class="hm-wrap no-vip" id="hm"></div>
     </div>
@@ -108,7 +110,7 @@ function buildFilters(){
   };
   mk("area",count("area"),(a,b)=>a-b,k=>fmtN(+k)+" sqft",DEFAULT_AREA);
   mk("src",count("src"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
-  mk("stk",count("stk"),(a,b)=>a===BLANK?1:b===BLANK?-1:a-b,k=>k===BLANK?"Unassigned":k,null);
+  mk("stk",count("stk"),(a,b)=>a===BLANK?1:b===BLANK?-1:a-b,k=>k===BLANK?"Unassigned":k,null,false);
   mk("cl",count("cl"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
 }
 function summary(key){
@@ -236,22 +238,25 @@ function selectTo(a,b){
   const tgt=vert?document.querySelector(`#hm th.sh[data-c="${ac}"] .sv`):document.querySelector(`#hm th.fh[data-ri="${ar}"] .rv`);
   if(tgt)tgt.textContent=text;
 }
-$("hm").addEventListener("mousedown",e=>{
-  if(mode==="vp"||e.button!==0)return;
+const hmEl=$("hm"),tdAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest("td.v"):null};
+hmEl.addEventListener("pointerdown",e=>{
+  if(mode==="vp"||(e.pointerType==="mouse"&&e.button!==0))return;
+  if(e.pointerType!=="mouse"&&!hmEl.classList.contains("selecting"))return; // touch: scrolls normally unless Select mode is on
   const td=e.target.closest("td.v");
   if(!td){clearSel();return}
   e.preventDefault();drag=lastTd=td;selectTo(td,td);
 });
-$("hm").addEventListener("mouseover",e=>{
-  if(!drag)return;const td=e.target.closest("td.v");
+hmEl.addEventListener("pointermove",e=>{
+  if(!drag)return;const td=tdAt(e.clientX,e.clientY);
   if(td&&td!==lastTd){lastTd=td;selectTo(drag,td)}
 });
-document.addEventListener("mouseup",()=>{drag=lastTd=null});
+["pointerup","pointercancel"].forEach(t=>document.addEventListener(t,()=>{drag=lastTd=null}));
+$("sel-chk").addEventListener("change",e=>{hmEl.classList.toggle("selecting",e.target.checked);if(!e.target.checked)clearSel()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")clearSel()});
 function drawView(){
   clearSel();
   $("hm-title").textContent=MODES[mode].title;
-  $("vip-opt").hidden=mode==="vp";
+  $("vip-opt").hidden=mode==="vp";$("sel-opt").hidden=mode==="vp";
   $("hm-note").innerHTML=MODES[mode].note||NOTE;
   renderHeatmap($("hm"),current,mode,MODES[mode].fmt);
 }
