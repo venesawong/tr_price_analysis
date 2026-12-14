@@ -31,17 +31,17 @@ main{padding:20px 24px}
 .kpi b{display:block;font-size:16px;font-weight:600}.kpi span{font-size:10px;color:var(--mute)}
 #views{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
-.toggle{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px}
-.toggle button{font:inherit;border:0;background:var(--card);color:var(--ink2);padding:6px 14px;cursor:pointer}
-.toggle button+button{border-left:1px solid var(--line)}
+.toggle{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.toggle button{font:inherit;border:0;background:var(--card);color:var(--ink2);padding:6px 14px;cursor:pointer;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
 .toggle button.on{background:var(--accent-bg);color:var(--ink);font-weight:600}
+.hm-head{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;margin-bottom:4px}.hm-head h2{margin:0}.vip-opt{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;cursor:pointer;color:var(--ink2)}.vip-opt[hidden]{display:none}.vip-opt input{accent-color:#6a2fb8;margin:0;cursor:pointer}.hm-wrap.no-vip td.d-vip::after{display:none}
 .hm-wrap{overflow:auto;max-height:80vh}
 table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
 .hm th,.hm td{padding:3px 8px;text-align:center;white-space:nowrap;min-width:58px}
 .hm thead th{position:sticky;background:var(--card);color:var(--ink);z-index:2;font-weight:600}
 .hm thead tr:nth-child(1) th{top:0;color:var(--mute);font-weight:500;font-size:11px;border-bottom:1px solid var(--line)}
 .hm thead tr:nth-child(2) th{top:24px}
-.hm .fl{position:sticky;left:0;background:var(--card);color:var(--ink);text-align:right;z-index:1;min-width:70px}
+.hm .fl{position:sticky;left:0;background:var(--card);color:var(--ink);text-align:right;z-index:1;min-width:125px}
 .hm thead .fl{z-index:3}
 .hm tr.band>*{border-top:2px solid var(--bg)}
 .hm .fl{border-right:1px solid var(--line)}
@@ -50,6 +50,8 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
 .hm th.grp,.hm td.grp{border-left:2px solid var(--bg)}
 .hm td.v:hover{outline:2px solid var(--ink);outline-offset:-2px}
 .hm td.c-vip{background:var(--vip-bg);color:var(--vip-fg)}.hm td.c-pub{background:var(--pub-bg);color:var(--pub-fg)}.hm td.c-unk{background:var(--line);color:var(--ink2)}
+.hm td.d-vip{position:relative}.hm td.d-vip::after{content:"";position:absolute;top:0;right:0;width:0;height:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent #6a2fb8 transparent transparent}
+.hm td.v{cursor:cell;user-select:none}.hm td.sel{outline:2px solid var(--accent);outline-offset:-2px}.hm th .sv{font-size:10px;font-weight:600;color:var(--accent);min-height:13px;white-space:nowrap}.hm .rv{position:absolute;left:4px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:600;color:var(--accent);white-space:nowrap}
 .hm-note{color:var(--mute);font-size:12px;margin:0 0 10px}
 .card h2{font-size:14px;margin:0 0 4px}
 .empty{color:var(--mute)}
@@ -61,15 +63,16 @@ table.hm{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-n
   <div class="fgroup"><span class="flabel">Data Source</span><div class="dd" id="f-src" data-k="src"></div></div>
   <div class="fgroup"><span class="flabel">Area (SQFT)</span><div class="dd" id="f-area" data-k="area"></div></div>
   <div class="fgroup"><span class="flabel">Classic or Luxury</span><div class="dd" id="f-cl" data-k="cl"></div></div>
+  <div class="fgroup"><span class="flabel">Stack</span><div class="dd" id="f-stk" data-k="stk"></div></div>
 </div>
 <main>
   <div class="kpis" id="kpis"></div>
   <div id="views">
     <div class="card">
       <div class="toggle" id="hm-toggle"><button data-m="vp" class="on">VIP vs Public</button><button data-m="price">Quantum ($)</button><button data-m="psf">PSF ($)</button><button data-m="qjump">Quantum $ Jump Per Floor</button><button data-m="qsjump">Quantum $ Jump Across Stacks</button><button data-m="jump">PSF $ Jump Per Floor</button><button data-m="sjump">PSF $ Jump Across Stacks</button><button data-m="pjump">PSF % Jump Per Floor</button><button data-m="psjump">PSF % Jump Across Stacks</button></div>
-      <h2 id="hm-title"></h2>
+      <div class="hm-head"><h2 id="hm-title"></h2><label class="vip-opt" id="vip-opt"><input type="checkbox" id="vip-chk"> Show VIP units</label></div>
       <p class="hm-note" id="hm-note"></p>
-      <div class="hm-wrap" id="hm"></div>
+      <div class="hm-wrap no-vip" id="hm"></div>
     </div>
   </div>
 </main>
@@ -81,7 +84,7 @@ const SHEET = "URA Transactions";
 const TOTAL_UNITS = 1268;
 const DEFAULT_AREA = 1054.87; // initial Area (SQFT) selection
 const BLANK = "(blank)";
-const state = {area:new Set(), src:new Set(), cl:new Set()}; // selected values
+const state = {area:new Set(), src:new Set(), cl:new Set(), stk:new Set()}; // selected values
 const OPTS = {};
 const $ = id => document.getElementById(id);
 const fmtN = n => n.toLocaleString("en-SG");
@@ -90,7 +93,7 @@ function normalise(r){ // map sheet columns -> internal fields
   return {
     id:r["Transaction ID"], price:+r["Transacted Price ($)"], area:+r["Area (SQFT)"], rt:r["Room Type"]||BLANK, psf:+r["Unit Price ($ PSF)"],
     date:r["Sale Date"], floorLevel:r["Floor Level"], src:r["Data Source"]||BLANK, cl:["Classic","Luxury"].includes(r["Classic or Luxury"])?r["Classic or Luxury"]:BLANK,
-    vp:r["VIP or Public"]||"", floor:r["Floor"]||null, stack:r["Stack"]||null, unit:r["Unit No"]||"",
+    vp:r["VIP or Public"]||"", floor:r["Floor"]||null, stack:r["Stack"]||null,stk:r["Stack"]?String(r["Stack"]):BLANK, unit:r["Unit No"]||"",
     rank:Number.isFinite(+r["Stack PSF Rank"])&&r["Stack PSF Rank"]!==""?+r["Stack PSF Rank"]:null, conf:r["Unit No Confidence"]||"", notes:r["Notes"]||""};
 }
 function buildFilters(){
@@ -105,6 +108,7 @@ function buildFilters(){
   };
   mk("area",count("area"),(a,b)=>a-b,k=>fmtN(+k)+" sqft",DEFAULT_AREA);
   mk("src",count("src"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
+  mk("stk",count("stk"),(a,b)=>a===BLANK?1:b===BLANK?-1:a-b,k=>k===BLANK?"Unassigned":k,null);
   mk("cl",count("cl"),(a,b)=>a===BLANK?1:b===BLANK?-1:a.localeCompare(b),k=>k===BLANK?"Unassigned":k,null,false);
 }
 function summary(key){
@@ -112,7 +116,7 @@ function summary(key){
   $("f-"+key).querySelector(".dd-btn").textContent=
     n===keys.length?"All ("+n+")":n===0?"None selected":n===1?label([...sel][0]):n+" of "+keys.length+" selected";
 }
-function filtered(){return ROWS.filter(r=>state.area.has(r.area)&&state.src.has(r.src)&&state.cl.has(r.cl))}
+function filtered(){return ROWS.filter(r=>state.area.has(r.area)&&state.src.has(r.src)&&state.cl.has(r.cl)&&state.stk.has(r.stk))}
 function render(){
   const d=filtered(), n=d.length, sum=d.reduce((s,r)=>s+r.price,0), sp=d.reduce((s,r)=>s+r.psf,0);
   const vip=d.filter(r=>r.vp==="VIP"), pub=d.filter(r=>r.vp==="Public");
@@ -147,7 +151,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".dd.open").forEach(d=>d.classList.remove("open"))});
 
 // ---- heatmap views ----
-const HEAT_STOPS=[[0,[60,178,92]],[.2,[150,212,98]],[.38,[255,240,105]],[.52,[255,222,80]],[.72,[253,160,80]],[1,[232,78,74]]]; // green > lime > yellow > amber > orange > red
+const HEAT_STOPS=[[0,[35,155,75]],[.08,[60,178,92]],[.17,[110,200,95]],[.26,[160,218,95]],[.35,[210,232,100]],[.44,[250,244,105]],[.52,[255,226,85]],[.6,[255,200,75]],[.69,[253,165,75]],[.78,[248,130,70]],[.87,[240,95,70]],[1,[212,55,55]]]; // dark green > green > lime > yellow > amber > orange > red > deep red (black text stays readable)
 function heat(t){ // t in [0,1] -> [css background, text colour]
   t=Math.min(1,Math.max(0,t));
   let i=0;while(i<HEAT_STOPS.length-2&&t>HEAT_STOPS[i+1][0])i++;
@@ -183,20 +187,23 @@ function renderHeatmap(el,rows,field,fmt){
   const bands=new Map(); d.forEach(r=>{const b=bands.get(r.floorLevel)||{name:r.floorLevel,floors:new Set()};b.floors.add(r.floor);bands.set(r.floorLevel,b)});
   const bl=[...bands.values()].sort((a,b)=>Math.min(...b.floors)-Math.min(...a.floors));
   // header: area group row + stack row
-  stacks.forEach((x,i)=>x.grp=i>0&&stacks[i-1].rt!==x.rt); // first stack of each area group after the first
+  stacks.forEach((x,i)=>{x.ci=i;x.grp=i>0&&stacks[i-1].rt!==x.rt}); // first stack of each area group after the first
   let h1="",i=0;
   while(i<stacks.length){let j=i;while(j<stacks.length&&stacks[j].rt===stacks[i].rt)j++;h1+=`<th colspan="${j-i}"${stacks[i].grp?' class="grp"':""}>${stacks[i].rt}</th>`;i=j}
-  let html=`<table class="hm"><thead><tr><th class="fl"></th>${h1}</tr><tr><th class="fl">Floor</th>${stacks.map(x=>`<th${x.grp?' class="grp"':""} title="Stack PSF Rank: ${x.rank??"n/a"}">${x.stack}</th>`).join("")}</tr></thead><tbody>`;
+  let html=`<table class="hm"><thead><tr><th class="fl"></th>${h1}</tr><tr><th class="fl">Floor</th>${stacks.map(x=>`<th class="sh${x.grp?" grp":""}" data-c="${x.ci}" title="Stack PSF Rank: ${x.rank??"n/a"}">${x.stack}<div class="sv"></div></th>`).join("")}</tr></thead><tbody>`;
+  let ri=0;
   bl.forEach(b=>{
     [...b.floors].sort((a,b)=>b-a).forEach((f,i)=>{
-      html+=`<tr${i===0?' class="band"':""}><th class="fl" title="Floor band ${b.name}">${f}</th>`+stacks.map(x=>{
+      const rid=ri++;
+      html+=`<tr${i===0?' class="band"':""}><th class="fl fh" data-ri="${rid}" title="Floor band ${b.name}">${f}<span class="rv"></span></th>`+stacks.map(x=>{
         const k=f+"|"+x.stack,v=val(k);
         if(v===null)return `<td class="na${x.grp?" grp":""}"></td>`;
-        const r=cell.get(k)[0],tip=`${r.unit||"#"+f+"-"+x.stack}\nRoom Type: ${r.rt}\nArea: ${fmtN(r.area)} sqft\nQuantum: $${fmtN(r.price)}\nPSF: $${fmtN(r.psf)} PSF${jump?`\nPrevious floor: $${fmtN(Math.round(avgOf((f-1)+"|"+x.stack,jm)))}${jl}`:""}${sjump?`\nStack ${prevStack.get(x.stack)} (left): $${fmtN(Math.round(avgOf(f+"|"+prevStack.get(x.stack),jm)))}${jl}`:""}\nVIP or Public: ${r.vp||"Not labelled"}\nSource: ${r.src}`;
+        const r=cell.get(k)[0];
         if(vpMode){const c=r.vp==="VIP"?"c-vip":r.vp==="Public"?"c-pub":"c-unk";
-          return `<td class="v ${c}${x.grp?" grp":""}" title="${tip}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
+          return `<td class="v ${c}${x.grp?" grp":""}">${(r.price/1e6).toFixed(2)}M (${fmtN(Math.round(r.psf))})</td>`}
         const [bg,fg]=heat(t(v));
-        return `<td class="v${x.grp?" grp":""}" style="background:${bg};color:${fg}" title="${tip}">${fmt(v)}</td>`}).join("")+"</tr>";
+        const dot=r.vp==="VIP"?" d-vip":"";
+        return `<td class="v${dot}${x.grp?" grp":""}" data-ri="${rid}" data-c="${x.ci}" data-v="${v}" style="background:${bg};color:${fg}">${fmt(v)}</td>`}).join("")+"</tr>";
     });
   });
   el.innerHTML=html+"</tbody></table>";
@@ -211,8 +218,40 @@ const MODES={vp:{title:"VIP vs Public: Quantum ($M) and PSF ($) by Floor and Sta
   qsjump:{title:"Quantum $ Jump Across Stacks: change in Quantum ($) vs the stack to the left, same floor",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))},
   sjump:{title:"PSF $ Jump Across Stacks: change in PSF ($) vs the stack to the left, same floor",fmt:v=>(v>0?"+":v<0?"-":"")+fmtN(Math.abs(Math.round(v)))}};
 let mode="vp",current=[];
+// ---- drag-select along a row/column: sum (quantum views) or average (PSF views) shown on the header ----
+const PCT_MODES=["pjump","psjump"]; // % views sum to a % figure; all others sum in whole $
+let drag=null,lastTd=null,selCells=[];
+function clearSel(){selCells.forEach(c=>c.classList.remove("sel"));selCells=[];
+  document.querySelectorAll("#hm .sv,#hm .rv").forEach(e=>e.textContent="")}
+function selectTo(a,b){
+  clearSel();
+  const ar=+a.dataset.ri,ac=+a.dataset.c,br=+b.dataset.ri,bc=+b.dataset.c;
+  const vert=Math.abs(br-ar)>=Math.abs(bc-ac); // dominant drag direction picks column vs row
+  const r0=Math.min(ar,br),r1=Math.max(ar,br),c0=Math.min(ac,bc),c1=Math.max(ac,bc);
+  selCells=[...$("hm").querySelectorAll("td.v")].filter(td=>{const r=+td.dataset.ri,c=+td.dataset.c;return vert?c===ac&&r>=r0&&r<=r1:r===ar&&c>=c0&&c<=c1});
+  selCells.forEach(c=>c.classList.add("sel"));
+  const tot=selCells.reduce((s,c)=>s+ +c.dataset.v,0);
+  const sgn=tot<0?"-":tot>0&&mode!=="price"&&mode!=="psf"?"+":"";
+  const text="Σ "+sgn+(PCT_MODES.includes(mode)?Math.abs(tot).toFixed(2)+"%":fmtN(Math.abs(Math.round(tot))));
+  const tgt=vert?document.querySelector(`#hm th.sh[data-c="${ac}"] .sv`):document.querySelector(`#hm th.fh[data-ri="${ar}"] .rv`);
+  if(tgt)tgt.textContent=text;
+}
+$("hm").addEventListener("mousedown",e=>{
+  if(mode==="vp"||e.button!==0)return;
+  const td=e.target.closest("td.v");
+  if(!td){clearSel();return}
+  e.preventDefault();drag=lastTd=td;selectTo(td,td);
+});
+$("hm").addEventListener("mouseover",e=>{
+  if(!drag)return;const td=e.target.closest("td.v");
+  if(td&&td!==lastTd){lastTd=td;selectTo(drag,td)}
+});
+document.addEventListener("mouseup",()=>{drag=lastTd=null});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")clearSel()});
 function drawView(){
+  clearSel();
   $("hm-title").textContent=MODES[mode].title;
+  $("vip-opt").hidden=mode==="vp";
   $("hm-note").innerHTML=MODES[mode].note||NOTE;
   renderHeatmap($("hm"),current,mode,MODES[mode].fmt);
 }
@@ -223,6 +262,7 @@ $("hm-toggle").addEventListener("click",e=>{
   document.querySelectorAll("#hm-toggle button").forEach(x=>x.classList.toggle("on",x===b));
   drawView();
 });
+$("vip-chk").addEventListener("change",e=>$("hm").classList.toggle("no-vip",!e.target.checked));
 function load(rows,name){
   ROWS=rows.map(r=>normalise(Object.fromEntries(Object.entries(r).map(([k,v])=>[k.trim(),v]))));
   $("meta").textContent=`${fmtN(ROWS.length)} transactions from URA loaded out of ${fmtN(TOTAL_UNITS)} total units`;
